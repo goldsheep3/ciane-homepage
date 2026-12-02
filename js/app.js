@@ -11,20 +11,59 @@
     },
     defaultEngine: 'bing',
 
-    defaultSites: [
-      { name: '哔哩哔哩', url: 'https://www.bilibili.com/' },
-      { name: 'GitHub',   url: 'https://github.com/' },
-      { name: 'Deepseek', url: 'https://chat.deepseek.com/' },
-      { name: 'Pixiv',    url: 'https://www.pixiv.net/' },
-      { name: 'AO3',      url: 'https://archiveofourown.org/' }
-    ],
+    defaultSitePages: {
+      active: 0,
+      pages: [
+        {
+          name: '常用网站',
+          sites: [
+            { name: '哔哩哔哩', url: 'https://www.bilibili.com/' },
+            { name: 'GitHub', url: 'https://github.com/' },
+            { name: '微信文件传输助手', url: 'https://filehelper.weixin.qq.com/' },
+            { name: 'TextSync', url: 'https://www.text-sync.com/' }
+          ]
+        },
+        {
+          name: 'AI 智能',
+          sites: [
+            { name: 'DeepSeek', url: 'https://chat.deepseek.com/' },
+            { name: '千问', url: 'https://www.qianwen.com/' },
+            { name: '千问办公', url: 'https://qwenwork.cn/app/' },
+            { name: 'WorkBuddy', url: 'https://www.workbuddy.cn/app' },
+            { name: 'ChatGPT', url: 'https://chatgpt.com/' },
+            { name: 'Gemini', url: 'https://gemini.google.com/' }
+          ]
+        },
+        {
+          name: '同人创作',
+          sites: [
+            { name: 'Pixiv', url: 'https://www.pixiv.net/' },
+            { name: 'AO3', url: 'https://archiveofourown.org/' }
+          ]
+        },
+        {
+          name: '校园生活',
+          sites: [
+            { name: '超星学习通', url: 'https://i.chaoxing.com/' },
+            { name: '知到(智慧树)', url: 'https://zhihuishu.com/' },
+            { name: 'U 校园', url: 'https://u.unipus.cn/' },
+            { name: '批改网', url: 'https://www.pigai.org/' },
+            { name: '全国图书馆参考咨询联盟', url: 'http://www.ucdrs.superlib.net' },
+            { name: '中国知网', url: 'https://www.cnki.net/' },
+            { name: '维普', url: 'https://www.cqvip.com/' },
+            { name: '维普论文', url: 'https://vgms.fanyu.com/' }
+          ]
+        }
+      ]
+    },
 
     // 调试入口初始数据（首次访问使用，之后以 localStorage 为准）
     defaultDebugRows: [
       {
         ip: '127.0.0.1',
         ports: [
-          { name: '8080', port: 8080, protocol: 'http' }
+          { name: '8080', port: 8080, protocol: 'http' },
+          { name: '8088', port: 8088, protocol: 'https' }
         ]
       }
     ],
@@ -39,6 +78,7 @@
     keys: {
       engine: 'homepage.engine',
       sites:  'homepage.sites',
+      sitePages: 'homepage.sitePages',
       debug:  'homepage.debug',
       background: 'homepage.background',
       backgroundRefresh: 'homepage.background.refresh',
@@ -364,16 +404,189 @@
    * 常用网站
    * =======================================================*/
   const siteGrid = document.getElementById('siteGrid');
+  const siteTabs = document.getElementById('siteTabs');
+  const sitePanel = document.getElementById('sitePanel');
+  const siteEmpty = document.getElementById('siteEmpty');
+  const sitePageDialog = document.getElementById('sitePageDialog');
+  const sitePageTitle = document.getElementById('sitePageTitle');
+  const sitePageForm = document.getElementById('sitePageForm');
+  const sitePageName = document.getElementById('sitePageName');
+  const sitePageNameError = document.getElementById('sitePageNameError');
+  const sitePageDelete = document.getElementById('sitePageDelete');
+  const sitePageConfirm = document.getElementById('sitePageConfirm');
+  const sitePageWarning = document.getElementById('sitePageWarning');
   const sitesEditBtn = document.getElementById('sitesEditBtn');
 
-  let sites = store.get(CONFIG.keys.sites, null);
-  if (!Array.isArray(sites)) {
-    sites = CONFIG.defaultSites.map(s => ({ name: s.name, url: s.url }));
+  const savedSitePages = store.get(CONFIG.keys.sitePages, null);
+  let sitePages;
+  let activeSitePage = 0;
+  if (savedSitePages && Array.isArray(savedSitePages.pages) && savedSitePages.pages.length &&
+      savedSitePages.pages.every(page => page && typeof page.name === 'string' && Array.isArray(page.sites))) {
+    sitePages = savedSitePages.pages;
+    if (Number.isInteger(savedSitePages.active) && sitePages[savedSitePages.active]) {
+      activeSitePage = savedSitePages.active;
+    }
+  } else {
+    const legacySites = store.get(CONFIG.keys.sites, null);
+    if (Array.isArray(legacySites)) {
+      sitePages = [{ name: '常用网站', sites: legacySites }];
+    } else {
+      sitePages = structuredClone(CONFIG.defaultSitePages.pages);
+      activeSitePage = CONFIG.defaultSitePages.active;
+    }
   }
 
   let sitesEditing = false;
+  let editingSitePage = null;
 
-  function saveSites() { store.set(CONFIG.keys.sites, sites); }
+  function saveSites() {
+    store.set(CONFIG.keys.sitePages, { pages: sitePages, active: activeSitePage });
+  }
+
+  function renderSiteTabs() {
+    siteTabs.replaceChildren();
+    sitePages.forEach(function (page, index) {
+      const item = document.createElement('div');
+      item.className = 'site-tab-item';
+      item.setAttribute('role', 'presentation');
+
+      const tab = document.createElement('button');
+      const selected = index === activeSitePage;
+      tab.type = 'button';
+      tab.className = 'site-tab';
+      tab.id = 'siteTab-' + index;
+      tab.textContent = page.name;
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-controls', sitePanel.id);
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      tab.addEventListener('click', function () {
+        selectSitePage(index);
+      });
+      item.appendChild(tab);
+
+      if (sitesEditing) {
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'site-tab-edit';
+        edit.id = 'siteTabEdit-' + index;
+        setIconButton(edit, 'icon-shezhi', '页面设置「' + page.name + '」');
+        edit.addEventListener('click', function () {
+          openSitePageDialog(index);
+        });
+        item.appendChild(edit);
+
+        if (index === sitePages.length - 1) {
+          const add = document.createElement('button');
+          add.type = 'button';
+          add.className = 'site-tab site-page-add';
+          add.id = 'sitePageAdd';
+          add.textContent = '新增+';
+          add.setAttribute('aria-label', '新建常用网站页面');
+          add.title = '新建常用网站页面';
+          add.addEventListener('click', function () {
+            openSitePageDialog(null);
+          });
+          item.appendChild(add);
+        }
+      }
+
+      siteTabs.appendChild(item);
+    });
+    sitePanel.setAttribute('aria-labelledby', 'siteTab-' + activeSitePage);
+  }
+
+  function selectSitePage(index) {
+    if (!mask.hidden) closeModal();
+    activeSitePage = index;
+    saveSites();
+    renderSiteTabs();
+    renderSites();
+    document.getElementById('siteTab-' + index).focus();
+  }
+
+  siteTabs.addEventListener('keydown', function (e) {
+    if (e.target.getAttribute('role') !== 'tab') return;
+    const last = sitePages.length - 1;
+    let next;
+    switch (e.key) {
+      case 'ArrowLeft': next = activeSitePage === 0 ? last : activeSitePage - 1; break;
+      case 'ArrowRight': next = activeSitePage === last ? 0 : activeSitePage + 1; break;
+      case 'Home': next = 0; break;
+      case 'End': next = last; break;
+      default: return;
+    }
+    e.preventDefault();
+    if (next !== activeSitePage) selectSitePage(next);
+  });
+
+  function openSitePageDialog(index) {
+    editingSitePage = index;
+    const page = index === null ? null : sitePages[index];
+    sitePageTitle.textContent = page ? '编辑页面' : '新建页面';
+    sitePageName.value = page ? page.name : '';
+    sitePageNameError.hidden = true;
+    sitePageName.removeAttribute('aria-invalid');
+    sitePageDelete.hidden = !page || sitePages.length === 1;
+    sitePageConfirm.hidden = true;
+    sitePageForm.hidden = false;
+    sitePageDialog.showModal();
+    sitePageName.select();
+  }
+
+  document.getElementById('sitePageCancel').addEventListener('click', function () {
+    sitePageDialog.close();
+  });
+
+  sitePageName.addEventListener('input', function () {
+    sitePageNameError.hidden = true;
+    sitePageName.removeAttribute('aria-invalid');
+  });
+
+  sitePageForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    const name = sitePageName.value.trim();
+    if (!name) {
+      sitePageNameError.hidden = false;
+      sitePageName.setAttribute('aria-invalid', 'true');
+      sitePageName.focus();
+      return;
+    }
+    sitePageDialog.close();
+    if (editingSitePage === null) {
+      sitePages.push({ name: name, sites: [] });
+      selectSitePage(sitePages.length - 1);
+      return;
+    }
+    sitePages[editingSitePage].name = name;
+    saveSites();
+    renderSiteTabs();
+    document.getElementById('siteTabEdit-' + editingSitePage).focus();
+  });
+
+  const sitePageBack = document.getElementById('sitePageBack');
+  sitePageDelete.addEventListener('click', function () {
+    sitePageTitle.textContent = '删除页面';
+    sitePageWarning.textContent = '删除「' + sitePages[editingSitePage].name + '」及其中的所有快捷链接？';
+    sitePageForm.hidden = true;
+    sitePageConfirm.hidden = false;
+    sitePageBack.focus();
+  });
+
+  sitePageBack.addEventListener('click', function () {
+    sitePageTitle.textContent = '编辑页面';
+    sitePageConfirm.hidden = true;
+    sitePageForm.hidden = false;
+    sitePageDelete.focus();
+  });
+
+  document.getElementById('sitePageConfirmDelete').addEventListener('click', function () {
+    if (editingSitePage === null || sitePages.length === 1) return;
+    sitePageDialog.close();
+    sitePages.splice(editingSitePage, 1);
+    const nextActive = editingSitePage < activeSitePage ? activeSitePage - 1 : activeSitePage;
+    selectSitePage(Math.min(nextActive, sitePages.length - 1));
+  });
 
   function firstChar(name) {
     const ch = (name || '').trim().charAt(0);
@@ -453,6 +666,8 @@
   }
 
   function renderSites() {
+    const sites = sitePages[activeSitePage].sites;
+    siteEmpty.hidden = sitesEditing || sites.length > 0;
     siteGrid.innerHTML = '';
 
     sites.forEach(function (site, index) {
@@ -514,6 +729,7 @@
     sitesEditing = !sitesEditing;
     setIconButton(sitesEditBtn, sitesEditing ? 'icon-wancheng' : 'icon-bianji', sitesEditing ? '完成编辑常用网站' : '编辑常用网站');
     sitesEditBtn.classList.toggle('active', sitesEditing);
+    renderSiteTabs();
     renderSites();
   });
 
@@ -529,7 +745,7 @@
 
   function openModal(index) {
     editingSiteIndex = Number.isInteger(index) ? index : null;
-    const site = editingSiteIndex === null ? null : sites[editingSiteIndex];
+    const site = editingSiteIndex === null ? null : sitePages[activeSitePage].sites[editingSiteIndex];
     modalTitle.textContent = site ? '编辑快捷链接' : '添加快捷链接';
     nameInput.value = site ? site.name : '';
     urlInput.value = site ? site.url : '';
@@ -553,6 +769,7 @@
     if (icon && !/^https?:\/\//i.test(icon)) icon = 'https://' + icon;
     const site = { name: name, url: url };
     if (icon) site.icon = icon;
+    const sites = sitePages[activeSitePage].sites;
     if (editingSiteIndex === null) sites.push(site);
     else sites[editingSiteIndex] = site;
     saveSites();
@@ -790,6 +1007,7 @@
     });
   }
 
+  renderSiteTabs();
   renderSites();
   renderDebug();
 })();

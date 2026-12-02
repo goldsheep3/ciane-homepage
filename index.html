@@ -33,14 +33,17 @@
     </form>
 
     <!-- 常用网站 -->
-    <section class="block">
-      <div class="block-head">
-        <h2 class="section-title">常用网站</h2>
+    <section class="block" aria-label="常用网站">
+      <div class="block-head site-head">
+        <div class="site-tabs" id="siteTabs" role="tablist" aria-label="常用网站页面"></div>
         <button class="edit-toggle icon-button" id="sitesEditBtn" type="button" aria-label="编辑常用网站" title="编辑常用网站">
           <span class="iconfont icon-bianji" aria-hidden="true"></span>
         </button>
       </div>
-      <div class="site-grid" id="siteGrid"></div>
+      <div id="sitePanel" role="tabpanel" tabindex="0">
+        <div class="site-grid" id="siteGrid"></div>
+        <p class="site-empty" id="siteEmpty" hidden>此页面还没有快捷链接。点击编辑按钮添加。</p>
+      </div>
     </section>
 
     <!-- 调试入口 -->
@@ -101,6 +104,29 @@
       <p class="background-credit">青羽·主页&emsp;|&emsp;开发 by <a href="https://github.com/goldsheep3/ciane-homepage" target="_blank" rel="noopener">GoldSheep3</a>，使用 Codex 完成。</p>
     </div>
   </aside>
+
+  <dialog class="modal site-page-dialog" id="sitePageDialog" aria-labelledby="sitePageTitle">
+    <h3 class="modal-title" id="sitePageTitle">新建页面</h3>
+    <form id="sitePageForm" novalidate>
+      <label class="field">
+        <span>页面名称</span>
+        <input id="sitePageName" type="text" required autofocus aria-describedby="sitePageNameError">
+      </label>
+      <p class="site-page-error" id="sitePageNameError" role="alert" hidden>请输入页面名称。</p>
+      <div class="modal-actions">
+        <button class="btn danger" id="sitePageDelete" type="button" hidden>删除</button>
+        <button class="btn" id="sitePageCancel" type="button">取消</button>
+        <button class="btn primary" type="submit">保存</button>
+      </div>
+    </form>
+    <div id="sitePageConfirm" hidden>
+      <p class="site-page-warning" id="sitePageWarning"></p>
+      <div class="modal-actions">
+        <button class="btn" id="sitePageBack" type="button">返回</button>
+        <button class="btn danger" id="sitePageConfirmDelete" type="button">确认删除</button>
+      </div>
+    </div>
+  </dialog>
 
   <!-- 添加快捷链接弹窗 -->
   <div class="modal-mask" id="modalMask" hidden>
